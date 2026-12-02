@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.sws.lastround'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.sws.lastround'
+        minSdk 26
+        targetSdk 34
+        // 빌드 번호와 게임 버전은 GitHub Actions에서 넘겨줌
+        versionCode (project.findProperty('vCode') ?: '1') as int
+        versionName (project.findProperty('vName') ?: 'dev')
+    }
+    signingConfigs {
+        // 개인용 앱 서명키 (업데이트 때 같은 키여야 덮어쓰기 설치가 됨)
+        release {
+            storeFile file('lastround.keystore')
+            storePassword 'lastround1234'
+            keyAlias 'lastround'
+            keyPassword 'lastround1234'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

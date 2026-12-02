@@ -1,0 +1,32 @@
+name: 라스트 라운드 APK
+on:
+  push:
+    paths: ['boxing/**', 'boxing-android/**', '.github/workflows/boxing-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Copy game and fonts into the app
+        run: python3 boxing-android/bundle_assets.py
+      - name: Build
+        working-directory: boxing-android
+        run: gradle :app:assembleRelease --no-daemon -PvCode=${{ github.run_number }} -PvName=${{ env.APP_VER }}
+      - name: Rename
+        run: cp boxing-android/app/build/outputs/apk/release/app-release.apk LastRound.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: LastRound-apk, path: LastRound.apk }
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: boxing-apk-${{ github.run_number }}
+          name: 라스트 라운드 ${{ env.APP_VER }} (APK 빌드 ${{ github.run_number }})
+          files: LastRound.apk
+          make_latest: true
