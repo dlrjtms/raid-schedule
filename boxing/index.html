@@ -527,7 +527,7 @@ function applyRanking(oppId,res,ko){ // res: 'W' | 'L' | 'D'
 if(!save.statFix){const ids=[...new Set(save.beaten||[])].filter(id=>OPP.some(o=>o.id===id));save.beaten=ids;
   save.stats={power:55,speed:55,chin:55,stamina:55};save.points=ids.length*3;save.statFix=1;try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}}
-const APP_VER='v101';
+const APP_VER='v102';
 let SET={clinchBtn:false,style:'anime',gfx:'high',zones:true,sensLv:4,invX:false,invY:false,full:true,demoFight:false};
 try{Object.assign(SET,JSON.parse(localStorage.getItem(SKEY))||{})}catch(e){}
 const SENS=[.55,.75,1,1.3,1.65,2.1,2.7];
@@ -879,7 +879,7 @@ function doAction(f,type,hand,body){
   let tf=(1.18-f.def.speed/280)*(1+(1-f.st/100)*.55)*(f.st<15?1.25:1)/(1+.04*contrast(f,'marathon')*Math.min(3,Math.max(0,G.round-1)));
   if(hasT(f,'rage')&&f.hp<35)tf*=.87;
   if(PUNCH[type])tf*=1+.5*(hand==='L'?f.fatL||0:f.fatR||0);
-  if(EVADE[type]){const ec=3*(1+.5*chinPen(f))*(1-.5*combo(f,'infight'))*(1-tsyn(f,'flash'));if(f.st<ec)return false;f.action={kind:'evade',ev:type,t:0,d:EVADE[type].d*tf*(hasT(f,'flash')?1.15:1)*(1+.15*chinPen(f)),id:++UID};f.st-=ec;
+  if(EVADE[type]){const ec=3*(1+.5*chinPen(f))*(1-.5*combo(f,'infight'))*(1-tsyn(f,'flash'));if(f.st<ec)return false;f.action={kind:'evade',ev:type,hand,t:0,d:EVADE[type].d*tf*(hasT(f,'flash')?1.15:1)*(1+.15*chinPen(f)),id:++UID};f.st-=ec;
     // duck = dip and step in like an infighter; pull = lean and slide back out of range; weave stays put
     const fx=Math.sin(f.facing);if(type==='duck'){f.vx+=fx*1.35}else if(type==='pull'){f.vx-=fx*1.1}
     return true}
@@ -1163,6 +1163,7 @@ function updFighter(f,o,dt){
     // a punch typed during a duck/weave/slip/pull comes straight out of the movement, faster and harder
     if(f.action===a&&a.kind==='evade'&&f.queued&&f.queued.link&&a.t/a.d>=.5){const q=f.queued;f.queued=null;f.evadeEnd=G.time;f.action=null;
       if(doAction(f,q.type,q.hand,q.body)&&f.action){f.action.linked=q.link;f.action.s*=.65}}
+    if(f.action===a&&a.kind==='evade'&&f.queued&&EVADE[f.queued.type]&&a.t/a.d>=.55){const q=f.queued;f.queued=null;f.action=null;doAction(f,q.type,q.hand,q.body)}
     if(f.action===a&&a.t>=end){if(a.kind==='evade')f.evadeEnd=G.time;f.action=null;if(f.queued){const q=f.queued;f.queued=null;
       if(doAction(f,q.type,q.hand,q.body)&&q.link&&f.action){f.action.linked=q.link;f.action.s*=.75}}}
   }
@@ -1390,8 +1391,8 @@ function targetPose(f,o){
       case'slipL':P.roll-=.34*w;P.hx+=.08*w;P.hs-=.15*w;P.cr+=.07*w;P.tw+=.18*w;P.lean+=.08*w;break;
       case'slipR':P.roll+=.34*w;P.hx-=.08*w;P.hs+=.15*w;P.cr+=.07*w;P.tw-=.25*w;P.ptw-=.1*w;P.lean+=.08*w;break;
       case'pull':P.lean-=.4*w;P.hz-=.16*w;P.ht-=.2*w;P.rHeel=0;P.lHeel=.5*w;break;
-      case'duck':P.cr+=.32*w;P.lean+=.42*w;P.hz+=.1*w;P.ht+=.2*w;P.lStep=.1*w;P.lHeel=0;P.rHeel=.6*w;break;
-      case'weave':{const s=Math.cos(Math.PI*k);P.cr+=.3*w;P.lean+=.32*w;P.roll+=.42*s*w;P.hx-=.1*s*w;P.tw+=.2*s*w;P.lHeel=P.rHeel=0;break}
+      case'duck':{const sd=a.hand==='L'?1:a.hand==='R'?-1:0;P.cr+=.32*w;P.lean+=.42*w;P.hz+=.1*w;P.ht+=.2*w;P.lStep=.1*w;P.lHeel=0;P.rHeel=.6*w;P.roll-=.22*sd*w;P.hx+=.1*sd*w;P.hs-=.1*sd*w;P.tw+=.12*sd*w;break}
+      case'weave':{const s=Math.cos(Math.PI*k)*(a.hand==='L'?-1:1);P.cr+=.3*w;P.lean+=.32*w;P.roll+=.42*s*w;P.hx-=.1*s*w;P.tw+=.2*s*w;P.lHeel=P.rHeel=0;break}
     }
   }
   if(f.gk>0&&isGuarding(f)){const k=easeOut(f.gk);P.cr+=.05*k;P.tw+=.18*k;P.ptw+=.12*k;P.lean+=.04*k;if(f.gk>=1)P.hx+=Math.sin(t*40)*.004}
@@ -2289,8 +2290,8 @@ function drawZones(c){
   c.save();c.strokeStyle=`rgba(255,255,255,${show})`;c.setLineDash([6,8]);c.lineWidth=1;
   const y1=VH*.42,y2=VH*.72;c.beginPath();c.moveTo(VW/2,90);c.lineTo(VW/2,VH);c.moveTo(0,y1);c.lineTo(VW,y1);c.moveTo(0,y2);c.lineTo(VW,y2);c.stroke();c.setLineDash([]);
   c.fillStyle=`rgba(255,255,255,${show*2.6})`;c.font='500 13px "Noto Sans KR", sans-serif';
-  const lab=[[ '왼손 얼굴 · 탭 잽 · 옆으로 훅 · 양손 동시 = 가드','left',y1-10],['왼손 바디 · 위로 쓸면 어퍼','left',y2-10],['아래 쓸기 · 위빙','left',VH-14]];
-  const rab=[['오른손 얼굴 · 탭 스트레이트','right',y1-10],['오른손 바디','right',y2-10],['아래 쓸기 · 더킹','right',VH-14]];
+  const lab=[[ '왼손 얼굴 · 탭 잽 · 옆으로 훅 · 양손 동시 = 가드','left',y1-10],['왼손 바디 · 위로 쓸면 어퍼','left',y2-10],['아래 쓸기 · 왼쪽 더킹','left',VH-14]];
+  const rab=[['오른손 얼굴 · 탭 스트레이트','right',y1-10],['오른손 바디','right',y2-10],['아래 쓸기 · 오른쪽 더킹','right',VH-14]];
   c.textAlign='left';lab.forEach(l=>c.fillText(l[0],INS.l+16,l[2]));c.textAlign='right';rab.forEach(l=>c.fillText(l[0],VW-INS.r-16,l[2]));
   c.restore();
 }
@@ -2327,7 +2328,7 @@ function drawTexts(c){
 }
 
 /* ================= touch gestures ================= */
-const PT=new Map();const SWIPE=34;
+const PT=new Map();const SWIPE=34;const HM={ev:null,t:0};
 const touchEl=$('#touch');
 function inGame(){return!G.demo&&(G.phase==='fight'||G.phase==='intro'||G.phase==='count'||G.phase==='replay')}
 function ripple(x,y,label,c){G.ripples.push({x,y,label,c,t:0})}
@@ -2360,28 +2361,38 @@ touchEl.addEventListener('pointermove',e=>{
   if(t.stick){updStick(x,y);return}
   t.x=x;t.y=y;
   if(t.used&&!t.guard)return;
+  if(t.guard){const nw=performance.now();(t.hp=t.hp||[]).push({x,y,t:nw});while(t.hp.length>2&&nw-t.hp[0].t>110)t.hp.shift()}
   const dx=x-t.x0,dy=y-t.y0,held=performance.now()-t.t0;
   if(Math.hypot(dx,dy)<(t.guard?20:(t.zone!=='bot'&&held>220?90:SWIPE)))return;
   if(!t.guard&&performance.now()-t.t0<70)return; // give a second finger a moment to land for guard
   if(t.guard){ // guard held: head movement in swipe direction
     if(t.slipped)return;
-    const inward=Math.abs(dx)>=Math.abs(dy)*.7&&((t.half==='L'&&dx>0)||(t.half==='R'&&dx<0));
+    const inward=Math.abs(dx)>=Math.abs(dy)*1.6&&((t.half==='L'&&dx>0)||(t.half==='R'&&dx<0));
     if(inward&&t.zone==='mid'&&!t.pendIn){t.pendIn=performance.now();
       const mate=[...PT.values()].find(o=>o!==t&&o.guard&&o.pendIn&&performance.now()-o.pendIn<320);
       if(mate){mate.pendIn=-1;t.pendIn=-1;t.slipped=mate.slipped=true;if(G.F[0])startClinch(G.F[0]);setTimeout(()=>{t.slipped=mate.slipped=false;t.pendIn=mate.pendIn=0},400);return}
-      const hx=x,hy=y;setTimeout(()=>{if(t.pendIn>0){t.pendIn=0;t.slipped=true;playerAct(t.half==='L'?'slipL':'pull',t.half,false,hx,hy);setTimeout(()=>{t.slipped=false},250)}},170);return}
+      const hx=x,hy=y;setTimeout(()=>{if(t.pendIn>0){t.pendIn=0;t.slipped=true;const ev0=t.half==='L'?'slipL':(HM.t&&performance.now()-HM.t<450&&(HM.ev==='duck'||HM.ev==='weave')?'weave':'pull');HM.ev=ev0;HM.t=performance.now();playerAct(ev0,t.half,false,hx,hy);t.x0=t.x;t.y0=t.y;t.hp=[{x:t.x,y:t.y,t:performance.now()}];setTimeout(()=>{t.slipped=false},160)}},170);return}
     if(t.pendIn)return;
     t.slipped=true;
-    // backward (toward your own corner) = sway the head back; up/down or forward = slip off the line
-    const horiz=Math.abs(dx)>=Math.abs(dy)*.7;
-    const ev=horiz?(dx<0?'pull':(t.half==='L'?'slipL':'slipR')):(dy<0?'slipL':'slipR');
-    if(ev){playerAct(ev,t.half,false,x,y);t.x0=x;t.y0=y;setTimeout(()=>{t.slipped=false},250)}
+    // head-movement stick: back = sway back, down = duck, down+back or back->down = weave under, forward/up = slip
+    // read where the finger is heading right now, not where it started, so back-and-forth flows
+    const h0=t.hp[0],vx=x-h0.x,vy=y-h0.y,useV=Math.hypot(vx,vy)>=8,mx=useV?vx:dx,my=useV?vy:dy;
+    const ax=Math.abs(mx),ay=Math.abs(my),now=performance.now(),recent=HM.t&&now-HM.t<450?HM.ev:null;
+    let ev,side=t.half;
+    if(my>0&&ay>=ax*.45){ // down, or down at an angle
+      side=ax>ay*.45?(mx<0?'L':'R'):t.half;
+      if(mx<0&&ax>ay*.45||recent==='pull')ev='weave';else ev='duck';
+    }else if(ax>=ay*.7){ev=mx<0?(recent==='duck'||recent==='weave'?'weave':'pull'):(t.half==='L'?'slipL':'slipR')}
+    else ev=t.half==='L'?'slipL':'slipR';
+    if(ev==='weave'&&recent==='duck')side=side==='L'?'R':'L'; // coming back up the other side
+    HM.ev=ev;HM.t=now;
+    playerAct(ev,side,false,x,y);t.x0=x;t.y0=y;t.hp=[{x,y,t:now}];setTimeout(()=>{t.slipped=false},160);
     return;
   }
   t.used=true;
   const H=t.half;
   if(dy<0&&Math.abs(dy)>Math.abs(dx)*1.1){playerAct('upper',H,false,x,y);return}
-  if(t.zone==='bot'){playerAct(H==='L'?'weave':'duck',H,false,x,y);return}
+  if(t.zone==='bot'){playerAct('duck',H,false,x,y);return}
   if(Math.abs(dx)>=Math.abs(dy)*.7)playerAct('hook',H,t.zone==='mid',x,y);
   else playerAct('hook',H,true,x,y);
 });
@@ -2477,13 +2488,13 @@ function howto(back){
   <div class="zones">
     <div><b>왼쪽 위</b>탭: 잽(얼굴)<br>옆으로 쓸기: 왼손 훅</div><div><b>오른쪽 위</b>탭: 스트레이트(얼굴)<br>옆으로 쓸기: 오른손 훅</div>
     <div><b>왼쪽 가운데</b>탭: 바디 잽<br>옆으로 쓸기: 바디 훅</div><div><b>오른쪽 가운데</b>탭: 바디 스트레이트<br>옆으로 쓸기: 바디 훅</div>
-    <div><b>왼쪽 아래</b>쓸기: 위빙 (제자리 U자)</div><div><b>오른쪽 아래</b>쓸기: 더킹 (숙이며 전진)</div>
+    <div><b>왼쪽 아래</b>쓸기: 왼쪽 더킹</div><div><b>오른쪽 아래</b>쓸기: 오른쪽 더킹</div>
   </div></div>
   <dl class="keys">
     <dt>헤이메이커</dt><dd>왼쪽·오른쪽 어디든 위(얼굴)나 가운데(바디) 구역을 0.5초 꾹 누르고 있다 떼면 그 손·그 높이로 온몸을 실은 큰 펀치. 가드 위로도 60%가 들어가지만, 던지는 쪽 스태미나가 한 번에 크게(약 24~28) 빠져요</dd>
     <dt>어퍼컷</dt><dd>그 손 쪽을 아래에서 위로 쓸기. 더킹·위빙하는 상대에게 카운터</dd>
     <dt>가드</dt><dd>화면 어디든 왼쪽·오른쪽을 동시에 누르고 있기</dd>
-    <dt>머리 회피</dt><dd>가드(양손 누르기) 상태에서 손가락을 뒤쪽(왼쪽)으로 쓸면 머리를 뒤로 젖히는 풀백 — 뒤로 살짝 빠지며 모든 얼굴 펀치를 피해요. 위·아래나 앞으로 쓸면 옆으로 빠지는 슬립</dd>
+    <dt>머리 회피</dt><dd>가드(양손 누르기) 상태에서 손가락을 떼지 말고 스틱처럼 움직여요. 뒤쪽(왼쪽) = 풀백, 아래 = 더킹, 아래+뒤 대각선 = 위빙, 앞·위 = 슬립. 뒤↔아래를 왔다갔다 하면 풀백 → 위빙 → 더킹이 끊기지 않고 이어져요</dd>
     <dt>이동</dt><dd>폰을 좌우로 기울이면 앞(상대 쪽)·뒤로만 움직여요. 링을 돌지 않는 측면 중계 시점이에요. 자이로 신호가 없을 때만 화면 아래 가운데 스틱이 나와요</dd>
     <dt>펀치 성격</dt><dd>잽은 빠르지만 약하고, 훅은 크게 휘둘러 느리지만 세요. 어퍼컷은 가까이서 타이밍이 맞아야 들어가고 가장 강해요. 크게 헛치면 빈틈이 생겨요</dd>
     <dt>바디 연타</dt><dd>바디를 연달아 맞히면 한 대마다 데미지가 30%씩 올라가고, 4연타면 상대가 잠깐 굳어요</dd>
