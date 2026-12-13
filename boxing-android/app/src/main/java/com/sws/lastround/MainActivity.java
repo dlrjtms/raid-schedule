@@ -1,6 +1,9 @@
 package com.sws.lastround;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.webkit.JavascriptInterface;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
@@ -19,11 +22,28 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends Activity {
     private WebView web;
     private long backAt = 0;
+    private SharedPreferences prefs;
+
+    private void applyLandscape(boolean on) {
+        setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+    }
+
+    /** 게임 설정의 '가로 화면 고정'을 앱 화면 방향에 반영 */
+    public class Bridge {
+        @JavascriptInterface
+        public void setLandscape(final boolean on) {
+            prefs.edit().putBoolean("land", on).apply();
+            runOnUiThread(() -> applyLandscape(on));
+        }
+    }
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        prefs = getSharedPreferences("lastround", MODE_PRIVATE);
+        applyLandscape(prefs.getBoolean("land", true)); // remember the last choice so the app opens the right way
 
         // 앱 안의 assets/ 를 https 주소로 열어야 저장(localStorage)·자이로가 제대로 동작함
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
@@ -46,6 +66,7 @@ public class MainActivity extends Activity {
                 return loader.shouldInterceptRequest(r.getUrl());
             }
         });
+        web.addJavascriptInterface(new Bridge(), "LRApp");
         setContentView(web);
         hideBars();
         if (b != null) web.restoreState(b);

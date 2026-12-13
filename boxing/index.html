@@ -527,7 +527,7 @@ function applyRanking(oppId,res,ko){ // res: 'W' | 'L' | 'D'
 if(!save.statFix){const ids=[...new Set(save.beaten||[])].filter(id=>OPP.some(o=>o.id===id));save.beaten=ids;
   save.stats={power:55,speed:55,chin:55,stamina:55};save.points=ids.length*3;save.statFix=1;try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}}
-const APP_VER='v102';
+const APP_VER='v103';
 let SET={clinchBtn:false,style:'anime',gfx:'high',zones:true,sensLv:4,invX:false,invY:false,full:true,demoFight:false};
 try{Object.assign(SET,JSON.parse(localStorage.getItem(SKEY))||{})}catch(e){}
 const SENS=[.55,.75,1,1.3,1.65,2.1,2.7];
@@ -2368,8 +2368,8 @@ touchEl.addEventListener('pointermove',e=>{
   if(t.guard){ // guard held: head movement in swipe direction
     if(t.slipped)return;
     const inward=Math.abs(dx)>=Math.abs(dy)*1.6&&((t.half==='L'&&dx>0)||(t.half==='R'&&dx<0));
-    if(inward&&t.zone==='mid'&&!t.pendIn){t.pendIn=performance.now();
-      const mate=[...PT.values()].find(o=>o!==t&&o.guard&&o.pendIn&&performance.now()-o.pendIn<320);
+    if(inward&&t.zone==='bot'&&!t.pendIn){t.pendIn=performance.now(); // clinch = both bottom fingers drag inward together
+      const mate=[...PT.values()].find(o=>o!==t&&o.guard&&o.zone==='bot'&&o.pendIn&&performance.now()-o.pendIn<320);
       if(mate){mate.pendIn=-1;t.pendIn=-1;t.slipped=mate.slipped=true;if(G.F[0])startClinch(G.F[0]);setTimeout(()=>{t.slipped=mate.slipped=false;t.pendIn=mate.pendIn=0},400);return}
       const hx=x,hy=y;setTimeout(()=>{if(t.pendIn>0){t.pendIn=0;t.slipped=true;const ev0=t.half==='L'?'slipL':(HM.t&&performance.now()-HM.t<450&&(HM.ev==='duck'||HM.ev==='weave')?'weave':'pull');HM.ev=ev0;HM.t=performance.now();playerAct(ev0,t.half,false,hx,hy);t.x0=t.x;t.y0=t.y;t.hp=[{x:t.x,y:t.y,t:performance.now()}];setTimeout(()=>{t.slipped=false},160)}},170);return}
     if(t.pendIn)return;
@@ -2436,12 +2436,16 @@ function goFull(){
   if(!SET.full||!fsOK()||isFull())return;
   const d=document.documentElement;
   try{const p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'});
-    const lock=()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}};
+    const lock=()=>applyOrient();
     if(p&&p.then)p.then(lock).catch(()=>{});else lock();
   }catch(e){}
 }
+function applyOrient(){const on=SET.land!==false;
+  try{if(window.LRApp&&LRApp.setLandscape){LRApp.setLandscape(on);return}}catch(e){}
+  try{if(screen.orientation){if(on)screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});else screen.orientation.unlock&&screen.orientation.unlock()}}catch(e){}}
 function exitFull(){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
 document.addEventListener('fullscreenchange',()=>setTimeout(resize,150));
+setTimeout(applyOrient,0);
 
 /* ================= screens ================= */
 const scr=$('#screen');
@@ -2509,7 +2513,7 @@ function howto(back){
     <dt>크리티컬</dt><dd>파워가 센 선수의 파워 펀치는 가끔 크리티컬(2배)이 나고, 한 방에 KO될 수도 있어요. 카운터·정타 상황이면 확률이 올라가요</dd>
     <dt>다운</dt><dd>다운이 나오면 슬로모션 리플레이가 나와요(탭하면 건너뛰기). 보통 카운트 3쯤이면 일어나고, 일어나면 체력 30%. 강펀처에게 맞았을 땐 연타해도 못 일어날 수 있어요</dd>
     <dt>패리</dt><dd>상대 펀치가 닿기 직전(0.2초 안)에 가드를 올리면 패리! 데미지 없이 상대가 휘청이고, 바로 치는 펀치가 카운터가 돼요</dd>
-    <dt>클린치</dt><dd>두 손가락으로 가드한 채(가운데 바디 구역) 양손을 안쪽으로 동시에 쓸면 상대를 안으러 들어가요. 상대가 빠지거나 흘리거나 맞받아치면 실패, 아니면 붙잡아요. 휘청이거나 체력 25·스태미나 15 아래로 몰렸을 때 상대와 붙어 있으면 타이머 아래에 작은 '클린치' 버튼이 떠요(키보드 C, 설정에서 끌 수 있어요). 상대를 붙잡고 숨을 고르고, 심판이 떼어 놓아요(라운드당 3번)</dd>
+    <dt>클린치</dt><dd>두 손가락을 화면 아래쪽에 동시에 대고(가드) 양손을 안쪽으로 동시에 쓸면 상대를 안으러 들어가요. 상대가 빠지거나 흘리거나 맞받아치면 실패, 아니면 붙잡아요. 휘청이거나 체력 25·스태미나 15 아래로 몰렸을 때 상대와 붙어 있으면 타이머 아래에 작은 '클린치' 버튼이 떠요(키보드 C, 설정에서 끌 수 있어요). 상대를 붙잡고 숨을 고르고, 심판이 떼어 놓아요(라운드당 3번)</dd>
     <dt>클린치 막기</dt><dd>상대가 붙잡으러 들어올 때(0.35초) 뒤로 빠지거나, 풀백·슬립하거나, 펀치로 맞받아치면 실패시키고 반격 찬스. 이미 붙잡혔으면 화면을 연타해서 뿌리치면 상대가 휘청여요</dd>
     <dt>코너</dt><dd>라운드 사이에 컷맨·응급 처치·호흡 정리 중 하나와 다음 라운드 작전(압박·아웃복싱·카운터)을 골라요</dd>
     <dt>카운터</dt><dd>회피에 성공하거나 상대가 헛치면 반격 기회. 그때 맞히는 펀치는 1.55배</dd>
@@ -2804,6 +2808,7 @@ function pauseHTML(){
     <div class="toggle"><span>터치 구역 표시</span><button class="${SET.zones?'on':''}" data-act="zones">${SET.zones?'켬':'끔'}</button></div>
     <div class="toggle"><span>라운드걸</span><div class="seg" style="width:170px"><button class="${SET.girl!=='photo'?'on':''}" data-act="girl" data-v="anime">만화</button><button class="${SET.girl==='photo'?'on':''}" data-act="girl" data-v="photo">실사</button></div></div>
     <div class="toggle"><span>그림 캐릭터</span><button class="${SET.rig!==false?'on':''}" data-act="rigset">${SET.rig!==false?'켬':'끔'}</button></div>
+    <div class="toggle"><span>가로 화면 고정</span><button class="${SET.land!==false?'on':''}" data-act="landset">${SET.land!==false?'켬':'끔'}</button></div>
     <div class="toggle"><span>클린치 버튼</span><button class="${SET.clinchBtn!==false?'on':''}" data-act="clinchset">${SET.clinchBtn!==false?'켬':'끔'}</button></div>
     <button class="btn center" data-act="howto2">조작법</button><button class="btn center" data-act="quit">기권하고 나가기</button></div>`;
 }
@@ -2816,6 +2821,7 @@ function settingsScreen(){
     <div class="toggle"><span>자이로 이동</span>${gyroLive()?'<button data-act="calib">지금 자세를 기준으로</button>':'<button data-act="gyro">자이로 켜기</button>'}</div>
     <div class="toggle"><span>앞뒤 방향 반전</span><button class="${SET.invX?'on':''}" data-act="invX">${SET.invX?'켬':'끔'}</button></div>
     <div class="toggle"><span>터치 구역 표시</span><button class="${SET.zones?'on':''}" data-act="zones">${SET.zones?'켬':'끔'}</button></div>
+    <div class="toggle"><span>가로 화면 고정</span><button class="${SET.land!==false?'on':''}" data-act="landset">${SET.land!==false?'켬':'끔'}</button></div>
     <div class="toggle"><span>클린치 버튼</span><button class="${SET.clinchBtn!==false?'on':''}" data-act="clinchset">${SET.clinchBtn!==false?'켬':'끔'}</button></div>
     <div class="toggle"><span>라운드걸</span><div class="seg" style="width:170px"><button class="${SET.girl!=='photo'?'on':''}" data-act="girl" data-v="anime">만화</button><button class="${SET.girl==='photo'?'on':''}" data-act="girl" data-v="photo">실사</button></div></div>
     <div class="toggle"><span>그림 스타일</span><div class="seg" style="width:170px"><button class="${SET.style!=='real'?'on':''}" data-act="style" data-v="anime">애니풍</button><button class="${SET.style==='real'?'on':''}" data-act="style" data-v="real">리얼풍</button></div></div>
@@ -2880,6 +2886,7 @@ scr.addEventListener('click',e=>{
     case'settings':settingsScreen();break;
     case'style':SET.style=b.dataset.v;persistSet();styleLights();rebuildModels();settingsScreen();break;
     case'gfx':SET.gfx=b.dataset.v;persistSet();setupPost();for(const f of G.F){if(SET.gfx==='low')detachXbot(f);else attachXbot(f)}if(spot){spot.shadow.mapSize.set(SET.gfx==='low'?1024:2048,SET.gfx==='low'?1024:2048);if(spot.shadow.map){spot.shadow.map.dispose();spot.shadow.map=null}}resize();settingsScreen();break;
+    case'landset':SET.land=SET.land===false;persistSet();applyOrient();G.phase==='paused'?showScreen(pauseHTML()):settingsScreen();break;
     case'girl':SET.girl=b.dataset.v;persistSet();G.phase==='paused'?showScreen(pauseHTML()):settingsScreen();break;
     case'rigset':SET.rig=SET.rig===false;persistSet();G.phase==='paused'?showScreen(pauseHTML()):settingsScreen();break;
     case'clinchset':SET.clinchBtn=SET.clinchBtn===false;persistSet();G.phase==='paused'?showScreen(pauseHTML()):settingsScreen();break;
